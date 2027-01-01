@@ -21,7 +21,7 @@ Copy `.env.example` to `.env` and set:
 | `KEYMINT_BASE_URL` | Optional. API base URL, defaults to `https://api.keymint.dev` |
 | `KEYMINT_PUBLIC_KEY` | Optional. Public key PEM for [offline licenses](#offline-licenses) |
 
-`.env` is loaded with `dotenv` when the app starts. If the variables are missing, the activation dialog says so instead of the app crashing.
+`.env` is loaded with `dotenv` from the app's folder when the app starts. `npm run package` puts it inside the packaged app, so keep only these client-side values in it, never an admin key. If the variables are missing, the activation dialog says so instead of the app crashing.
 
 ## What's Included
 
@@ -36,7 +36,7 @@ Copy `.env.example` to `.env` and set:
 For machines without internet access, the user can import a `.lic` file instead of entering a key ("Import offline license" in the activation dialog). The app verifies it locally with the SDK's `verifyOfflineLicense`.
 
 1. **Public key**: copy the PEM from **Developer → Public Keys** in the dashboard into `KEYMINT_PUBLIC_KEY` (quoted multi-line value, or line breaks written as `\n`). It's a public key, safe to ship.
-2. **The `.lic` file**: create it in the dashboard (a license's activations → **Create offline license**) or from your backend with the SDK's `signKey` (admin API key; never call it from the app). Sign it for the machine's installation ID, the same `hostId` used for online activation (`~/.keymint/installation-id`).
+2. **The `.lic` file**: create it in the dashboard (a license's activations → **Create offline license**) or from your backend with the SDK's `signKey` (admin API key; never call it from the app). Sign it for the value `getHostId()` returns on that machine, the same `hostId` used for online activation. Don't use the contents of `~/.keymint/installation-id`: the SDK hashes them first.
 3. The file must match `KEYMINT_PRODUCT_ID` and this machine. When it expires, the user imports a newly signed file.
 
 The file is kept in the encrypted store and re-checked on launch and every 24 hours. Expiry is checked against the later of the system clock and the last time a check succeeded, so setting the clock back doesn't extend it. Online activation works as before; offline is an extra path.
@@ -47,6 +47,7 @@ The file is kept in the encrypted store and re-checked on launch and every 24 ho
 src/
 ├── main/
 │   ├── index.ts       # App lifecycle, window management
+│   ├── env.ts         # Loads .env from the app's folder
 │   ├── ipc.ts         # IPC handlers (activate, importOffline, deactivate, getStatus)
 │   ├── license.ts     # Keymint API calls, health check, machine ID
 │   ├── offline.ts     # Offline .lic verification
@@ -65,7 +66,7 @@ src/
 |---|---|
 | `npm run dev` | Build + run in development |
 | `npm run build` | TypeScript compile only |
-| `npm test` | Build + unit tests for offline verification |
+| `npm test` | Build + unit tests for offline verification and rejection handling |
 | `npm run package` | Build distributable via electron-builder |
 
 ## License

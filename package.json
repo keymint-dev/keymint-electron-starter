@@ -8,12 +8,12 @@
     "build": "tsc && node scripts/copy-renderer.mjs",
     "package": "npm run build && electron-builder",
     "smoke": "node scripts/smoke.mjs",
-    "test": "npm run build && node --test test/offline.test.mjs"
+    "test": "npm run build && node --test test/offline.test.mjs test/license.test.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
     "electron-store": "^8.2.0",
-    "keymint": "^1.7.0"
+    "keymint": "^1.9.0"
   },
   "devDependencies": {
     "electron": "^28.0.0",

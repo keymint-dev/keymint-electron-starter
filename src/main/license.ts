@@ -1,4 +1,4 @@
-import { KeyMint } from 'keymint';
+import { InstallationIdError, KeyMint } from 'keymint';
 
 const CLIENT_API_KEY = process.env.KEYMINT_CLIENT_API_KEY || '';
 const PRODUCT_ID = process.env.KEYMINT_PRODUCT_ID || '';
@@ -17,20 +17,27 @@ function getClient(): KeyMint | null {
   return client;
 }
 
+/** Throws InstallationIdError if the ID can't be saved: an unsaved ID would use a new seat on every launch. */
 export function getHostId(): string {
-  return KeyMint.getOrCreateInstallationId();
+  return KeyMint.getOrCreateInstallationId({ requirePersisted: true });
 }
 
 /**
- * The SDK throws on any non-2xx response. 401 (invalid, expired, blocked or
- * not allowed on this device), 402 (vendor subscription lapsed), 403
- * (activation limit reached) and 404 (product deleted or deactivated, or the
- * license removed) mean the license was rejected. Anything else — no
- * response, 429, 5xx — is transient and must not log the user out.
+ * The API's answers that mean this license can't be used. Don't check the HTTP
+ * status instead: a revoked API key is a 401 too (`api_key_invalid`), and would
+ * lock out every customer. Anything else — no response, 429, 5xx, a problem
+ * with the API key — means "couldn't verify" and must not log the user out.
  */
+const REJECTED_CODES = new Set([
+  'license_invalid_or_forbidden', // unknown, expired, blocked or wrong device
+  'activation_limit_reached',
+  'subscription_required', // your Keymint subscription lapsed
+  'product_not_found', // the product was disabled or removed
+]);
+
 function isRejected(error: unknown): boolean {
-  const status = (error as { status?: number } | null)?.status;
-  return status === 401 || status === 402 || status === 403 || status === 404;
+  const errorCode = (error as { errorCode?: string } | null)?.errorCode;
+  return errorCode !== undefined && REJECTED_CODES.has(errorCode);
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -55,9 +62,9 @@ export async function activateLicense(licenseKey: string): Promise<{
   } catch (error) {
     return {
       success: false,
-      message: isRejected(error)
+      message: isRejected(error) || error instanceof InstallationIdError
         ? errorMessage(error, 'License rejected')
-        : 'Could not reach the licensing server. Check your connection and try again.',
+        : "Couldn't verify the license. Check your connection and try again.",
     };
   }
 }

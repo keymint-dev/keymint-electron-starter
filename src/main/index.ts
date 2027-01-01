@@ -1,5 +1,5 @@
 // Load .env before anything reads process.env (license.ts reads it on import).
-import 'dotenv/config';
+import './env';
 import { app, BrowserWindow } from 'electron';
 import * as path from 'path';
 import { verifyStoredOffline } from './ipc';
