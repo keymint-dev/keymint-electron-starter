@@ -8,11 +8,21 @@ import { checkOfflineLicense, MAX_LICENSE_FILE_LENGTH, OfflineCheck } from './of
 import { store, clearLicense, clearOfflineLicense } from './store';
 import { licenseEvents } from './events';
 
+function checkOffline(contents: string): OfflineCheck {
+  let machineCode: string;
+  try {
+    machineCode = getHostId();
+  } catch (error) {
+    return { ok: false, message: (error as Error).message };
+  }
+  return checkOfflineLicense(contents, machineCode, store.get('lastTrustedAt'));
+}
+
 /** Re-verifies the stored .lic file, if any, and advances lastTrustedAt. */
 export function verifyStoredOffline(): OfflineCheck | null {
   const contents = store.get('offlineLicense');
   if (!contents) return null;
-  const result = checkOfflineLicense(contents, getHostId(), store.get('lastTrustedAt'));
+  const result = checkOffline(contents);
   if (result.ok) store.set('lastTrustedAt', result.trustedAt);
   return result;
 }
@@ -31,7 +41,7 @@ ipcMain.handle('license:importOffline', (_event, contents: unknown) => {
   if (typeof contents !== 'string' || contents.length > MAX_LICENSE_FILE_LENGTH) {
     return { success: false, message: 'This is not a valid offline license file for this app.' };
   }
-  const result = checkOfflineLicense(contents, getHostId(), store.get('lastTrustedAt'));
+  const result = checkOffline(contents);
   if (!result.ok) return { success: false, message: result.message };
 
   store.set('offlineLicense', contents);
