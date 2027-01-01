@@ -67,3 +67,7 @@ src/
 | `npm run build` | TypeScript compile only |
 | `npm test` | Build + unit tests for offline verification |
 | `npm run package` | Build distributable via electron-builder |
+
+## License
+
+The code in this starter is under the [MIT License](LICENSE).
